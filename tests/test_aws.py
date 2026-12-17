@@ -18,7 +18,8 @@ def account(monkeypatch):
     for k, v in {"AWS_ACCESS_KEY_ID": "teste", "AWS_SECRET_ACCESS_KEY": "teste",
                  "AWS_DEFAULT_REGION": REGION, "AWS_SESSION_TOKEN": "teste"}.items():
         monkeypatch.setenv(k, v)
-    with moto.mock_aws():
+    # Sem essa opção o moto não conhece as políticas gerenciadas da AWS, como AdministratorAccess.
+    with moto.mock_aws(config={"iam": {"load_aws_managed_policies": True}}):
         iam = boto3.client("iam")
         iam.create_user(UserName="deploy-antigo")
         iam.attach_user_policy(UserName="deploy-antigo", PolicyArn="arn:aws:iam::aws:policy/AdministratorAccess")
