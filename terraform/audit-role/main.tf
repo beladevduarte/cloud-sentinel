@@ -35,8 +35,8 @@ locals {
 resource "aws_iam_role" "auditoria" {
   name                 = "cloud-sentinel-auditoria"
   max_session_duration = 3600
-  assume_role_policy   = jsonencode({
-    Version   = "2012-10-17"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { Federated = local.provider_arn }
