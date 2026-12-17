@@ -1,0 +1,37 @@
+name: auditoria-aws
+
+# Auditoria da conta real. Só roda com a variável AWS_AUDIT_ROLE_ARN definida
+# (o papel vem de terraform/audit-role) e nunca usa chave de acesso guardada.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  audit:
+    if: vars.AWS_AUDIT_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_AUDIT_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: cloud-sentinel-${{ github.run_id }}
+      - name: Auditar
+        run: |
+          cloud-sentinel audit -o md=auditoria.md -o html=auditoria.html -o json=auditoria.json
+          cat auditoria.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-${{ github.run_number }}
+          path: auditoria.*
+          retention-days: 30

@@ -1,0 +1,76 @@
+name: terraform
+
+on:
+  push:
+    branches: [main]
+    paths: ["terraform/**", "cloudsentinel/**", ".github/workflows/terraform.yml"]
+  pull_request:
+    paths: ["terraform/**", "cloudsentinel/**", ".github/workflows/terraform.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive -diff terraform
+      - name: Validar o papel de auditoria
+        working-directory: terraform/audit-role
+        run: terraform init -backend=false -input=false && terraform validate
+
+  scan:
+    # Gera o plano dos dois laboratórios (sem credencial real, nada é criado) e passa no scanner.
+    # O vulnerável tem que reprovar; o corrigido tem que sair limpo.
+    needs: fmt
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: [lab-vulneravel, lab-corrigido]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Plano
+        working-directory: terraform/${{ matrix.lab }}
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -refresh=false -out=plano.tfplan
+          terraform show -json plano.tfplan > plano.json
+      - name: Scanner
+        run: |
+          set +e
+          cloud-sentinel plan terraform/${{ matrix.lab }}/plano.json --tf-dir terraform/${{ matrix.lab }} \
+            -o sarif=resultado.sarif -o md=resultado.md -o html=relatorio.html --fail-on low
+          code=$?
+          set -e
+          cat resultado.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ matrix.lab }}" = "lab-vulneravel" ]; then
+            test "$code" -eq 2 || { echo "o laboratório vulnerável deveria reprovar"; exit 1; }
+          else
+            test "$code" -eq 0 || { echo "o laboratório corrigido deveria sair limpo"; exit 1; }
+          fi
+      - uses: github/codeql-action/upload-sarif@v3
+        if: matrix.lab == 'lab-vulneravel'
+        with:
+          sarif_file: resultado.sarif
+          category: terraform-${{ matrix.lab }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorio-${{ matrix.lab }}
+          path: |
+            relatorio.html
+            resultado.md
+            resultado.sarif

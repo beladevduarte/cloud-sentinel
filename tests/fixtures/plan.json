@@ -1,0 +1,72 @@
+{
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {"address": "aws_s3_bucket.relatorios", "mode": "managed", "type": "aws_s3_bucket", "name": "relatorios",
+         "values": {"bucket": "cs-lab-relatorios"}},
+        {"address": "aws_s3_bucket_public_access_block.relatorios", "mode": "managed", "type": "aws_s3_bucket_public_access_block", "name": "relatorios",
+         "values": {"block_public_acls": false, "block_public_policy": false, "ignore_public_acls": false, "restrict_public_buckets": false}},
+        {"address": "aws_s3_bucket_policy.relatorios", "mode": "managed", "type": "aws_s3_bucket_policy", "name": "relatorios",
+         "values": {"policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":[\"s3:GetObject\"],\"Resource\":\"arn:aws:s3:::cs-lab-relatorios/*\"}]}"}},
+        {"address": "aws_s3_bucket_acl.relatorios", "mode": "managed", "type": "aws_s3_bucket_acl", "name": "relatorios",
+         "values": {"acl": "public-read", "bucket": "cs-lab-relatorios"}},
+        {"address": "aws_s3_bucket.seguro", "mode": "managed", "type": "aws_s3_bucket", "name": "seguro",
+         "values": {"bucket": "cs-lab-seguro"}},
+        {"address": "aws_s3_bucket_public_access_block.seguro", "mode": "managed", "type": "aws_s3_bucket_public_access_block", "name": "seguro",
+         "values": {"block_public_acls": true, "block_public_policy": true, "ignore_public_acls": true, "restrict_public_buckets": true}},
+        {"address": "aws_s3_bucket_policy.seguro", "mode": "managed", "type": "aws_s3_bucket_policy", "name": "seguro",
+         "values": {"policy": "{\"Statement\":[{\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":\"s3:*\",\"Resource\":\"*\",\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}"}},
+        {"address": "aws_vpc.lab", "mode": "managed", "type": "aws_vpc", "name": "lab", "values": {"cidr_block": "10.40.0.0/16"}},
+        {"address": "aws_default_security_group.padrao", "mode": "managed", "type": "aws_default_security_group", "name": "padrao",
+         "values": {"ingress": [{"protocol": "-1", "self": true, "from_port": 0, "to_port": 0, "cidr_blocks": [], "ipv6_cidr_blocks": []}], "egress": []}},
+        {"address": "aws_security_group.app", "mode": "managed", "type": "aws_security_group", "name": "app",
+         "values": {"name": "app", "ingress": [
+           {"from_port": 22, "to_port": 22, "protocol": "tcp", "cidr_blocks": ["0.0.0.0/0"], "ipv6_cidr_blocks": []},
+           {"from_port": 3389, "to_port": 3389, "protocol": "tcp", "cidr_blocks": [], "ipv6_cidr_blocks": ["::/0"]},
+           {"from_port": 5432, "to_port": 5432, "protocol": "tcp", "cidr_blocks": ["0.0.0.0/0"], "ipv6_cidr_blocks": []},
+           {"from_port": 443, "to_port": 443, "protocol": "tcp", "cidr_blocks": ["0.0.0.0/0"], "ipv6_cidr_blocks": []}
+         ], "egress": []}},
+        {"address": "aws_security_group.legado", "mode": "managed", "type": "aws_security_group", "name": "legado",
+         "values": {"name": "legado", "ingress": [], "egress": []}},
+        {"address": "aws_vpc_security_group_ingress_rule.legado_tudo", "mode": "managed", "type": "aws_vpc_security_group_ingress_rule", "name": "legado_tudo",
+         "values": {"ip_protocol": "-1", "cidr_ipv4": "0.0.0.0/0"}},
+        {"address": "aws_instance.app", "mode": "managed", "type": "aws_instance", "name": "app",
+         "values": {"metadata_options": [{"http_tokens": "optional"}]}},
+        {"address": "aws_db_instance.clientes", "mode": "managed", "type": "aws_db_instance", "name": "clientes",
+         "values": {"identifier": "clientes", "publicly_accessible": true, "storage_encrypted": false}},
+        {"address": "aws_kms_key.dados", "mode": "managed", "type": "aws_kms_key", "name": "dados",
+         "values": {"enable_key_rotation": false, "customer_master_key_spec": "SYMMETRIC_DEFAULT"}},
+        {"address": "aws_cloudtrail.conta", "mode": "managed", "type": "aws_cloudtrail", "name": "conta",
+         "values": {"name": "conta", "is_multi_region_trail": false, "enable_log_file_validation": false, "kms_key_id": null}},
+        {"address": "aws_iam_role.ci", "mode": "managed", "type": "aws_iam_role", "name": "ci",
+         "values": {"name": "ci-deploy", "assume_role_policy": "{\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Federated\":\"arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com\"},\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\"}}}]}"}},
+        {"address": "aws_iam_policy.deploy", "mode": "managed", "type": "aws_iam_policy", "name": "deploy",
+         "values": {"name": "deploy", "policy": "{\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"iam:PassRole\",\"ec2:RunInstances\"],\"Resource\":\"*\"}]}"}},
+        {"address": "aws_iam_role_policy_attachment.ci_deploy", "mode": "managed", "type": "aws_iam_role_policy_attachment", "name": "ci_deploy",
+         "values": {"role": "ci-deploy"}},
+        {"address": "aws_iam_role.fornecedor", "mode": "managed", "type": "aws_iam_role", "name": "fornecedor",
+         "values": {"name": "fornecedor", "assume_role_policy": "{\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::222222222222:root\"},\"Action\":\"sts:AssumeRole\"}]}"}},
+        {"address": "aws_iam_user.relatorios", "mode": "managed", "type": "aws_iam_user", "name": "relatorios", "values": {"name": "relatorios"}},
+        {"address": "aws_iam_user_policy_attachment.relatorios_admin", "mode": "managed", "type": "aws_iam_user_policy_attachment", "name": "relatorios_admin",
+         "values": {"user": "relatorios", "policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess"}},
+        {"address": "aws_iam_policy.emergencia", "mode": "managed", "type": "aws_iam_policy", "name": "emergencia",
+         "values": {"name": "acesso-emergencia", "policy": "{\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"*\",\"Resource\":\"*\"}]}"}}
+      ]
+    }
+  },
+  "configuration": {
+    "root_module": {
+      "resources": [
+        {"address": "aws_s3_bucket_public_access_block.relatorios", "expressions": {"bucket": {"references": ["aws_s3_bucket.relatorios.id", "aws_s3_bucket.relatorios"]}}},
+        {"address": "aws_s3_bucket_policy.relatorios", "expressions": {"bucket": {"references": ["aws_s3_bucket.relatorios.id", "aws_s3_bucket.relatorios"]}}},
+        {"address": "aws_s3_bucket_public_access_block.seguro", "expressions": {"bucket": {"references": ["aws_s3_bucket.seguro.id", "aws_s3_bucket.seguro"]}}},
+        {"address": "aws_s3_bucket_policy.seguro", "expressions": {"bucket": {"references": ["aws_s3_bucket.seguro.id", "aws_s3_bucket.seguro"]}}},
+        {"address": "aws_vpc_security_group_ingress_rule.legado_tudo", "expressions": {"security_group_id": {"references": ["aws_security_group.legado.id", "aws_security_group.legado"]}}},
+        {"address": "aws_iam_role_policy_attachment.ci_deploy", "expressions": {"role": {"references": ["aws_iam_role.ci.name", "aws_iam_role.ci"]}, "policy_arn": {"references": ["aws_iam_policy.deploy.arn", "aws_iam_policy.deploy"]}}},
+        {"address": "aws_iam_user_policy_attachment.relatorios_admin", "expressions": {"user": {"references": ["aws_iam_user.relatorios.name", "aws_iam_user.relatorios"]}}},
+        {"address": "aws_cloudtrail.conta", "expressions": {"name": {"constant_value": "conta"}}}
+      ]
+    }
+  }
+}
