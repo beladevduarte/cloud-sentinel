@@ -24,7 +24,7 @@ resource "aws_s3_bucket_ownership_controls" "relatorios" {
 resource "aws_s3_bucket_policy" "relatorios" {
   bucket = aws_s3_bucket.relatorios.id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Sid       = "SomenteTLS"
       Effect    = "Deny"
@@ -57,7 +57,7 @@ resource "aws_s3_bucket_public_access_block" "logs" {
 resource "aws_s3_bucket_policy" "logs" {
   bucket = aws_s3_bucket.logs.id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Sid       = "SomenteTLS"
       Effect    = "Deny"
@@ -86,7 +86,7 @@ resource "aws_security_group" "app" {
   vpc_id = aws_vpc.lab.id
 
   ingress {
-    description = "HTTPS público"
+    description = "HTTPS publico" # a AWS recusa acento neste campo
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
@@ -152,9 +152,9 @@ resource "aws_cloudtrail" "conta" {
 # --- Identidade ----------------------------------------------------------------------------
 
 resource "aws_iam_role" "ci" {
-  name               = "ci-deploy"
+  name = "ci-deploy"
   assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { Federated = "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com" }
@@ -168,9 +168,9 @@ resource "aws_iam_role" "ci" {
 }
 
 resource "aws_iam_policy" "deploy" {
-  name   = "deploy"
+  name = "deploy"
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       {
         Effect   = "Allow"
@@ -193,9 +193,9 @@ resource "aws_iam_role_policy_attachment" "ci_deploy" {
 }
 
 resource "aws_iam_role" "fornecedor" {
-  name               = "fornecedor-monitoramento"
+  name = "fornecedor-monitoramento"
   assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { AWS = "arn:aws:iam::222222222222:root" }

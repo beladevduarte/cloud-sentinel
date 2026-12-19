@@ -18,19 +18,20 @@ def account(monkeypatch):
     for k, v in {"AWS_ACCESS_KEY_ID": "teste", "AWS_SECRET_ACCESS_KEY": "teste",
                  "AWS_DEFAULT_REGION": REGION, "AWS_SESSION_TOKEN": "teste"}.items():
         monkeypatch.setenv(k, v)
-    with moto.mock_aws():
+    # Sem essa opção o moto não conhece as políticas gerenciadas da AWS, como AdministratorAccess.
+    with moto.mock_aws(config={"iam": {"load_aws_managed_policies": True}}):
         iam = boto3.client("iam")
         iam.create_user(UserName="deploy-antigo")
         iam.attach_user_policy(UserName="deploy-antigo", PolicyArn="arn:aws:iam::aws:policy/AdministratorAccess")
         iam.create_access_key(UserName="deploy-antigo")
-        iam.create_role(RoleName="qualquer-um", AssumeRolePolicyDocument=json.dumps({
+        iam.create_role(RoleName="qualquer-um", AssumeRolePolicyDocument=json.dumps({"Version": "2012-10-17",
             "Statement": [{"Effect": "Allow", "Principal": {"AWS": "*"}, "Action": "sts:AssumeRole"}]}))
-        iam.create_policy(PolicyName="escala", PolicyDocument=json.dumps({
+        iam.create_policy(PolicyName="escala", PolicyDocument=json.dumps({"Version": "2012-10-17",
             "Statement": [{"Effect": "Allow", "Action": ["iam:CreatePolicyVersion"], "Resource": "*"}]}))
 
         s3 = boto3.client("s3")
         s3.create_bucket(Bucket="cs-teste-publico")
-        s3.put_bucket_policy(Bucket="cs-teste-publico", Policy=json.dumps({
+        s3.put_bucket_policy(Bucket="cs-teste-publico", Policy=json.dumps({"Version": "2012-10-17",
             "Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:GetObject",
                            "Resource": "arn:aws:s3:::cs-teste-publico/*"}]}))
 
