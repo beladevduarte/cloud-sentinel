@@ -1,11 +1,29 @@
 # Cloud Sentinel
 
+[![ci](https://github.com/beladevduarte/cloud-sentinel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/beladevduarte/cloud-sentinel/actions/workflows/ci.yml)
+[![terraform](https://github.com/beladevduarte/cloud-sentinel/actions/workflows/terraform.yml/badge.svg?branch=main)](https://github.com/beladevduarte/cloud-sentinel/actions/workflows/terraform.yml)
+
+> *AWS security posture audit for live accounts and Terraform plans, mapped to the CIS AWS Foundations Benchmark, with IAM privilege escalation detection. Python, boto3, Terraform and GitHub Actions.*
+
+![Relatório do Cloud Sentinel com nota F: papel OIDC sem restrição, acesso administrativo e escalada de privilégio](docs/telas/relatorio.png)
+
 Auditoria de postura de segurança na AWS, em dois momentos:
 
 - **Antes do deploy**, lendo o plano do Terraform no pull request. O achado aparece com arquivo e linha, direto na aba de segurança do GitHub (SARIF), e o merge pode ser bloqueado por severidade.
 - **Depois do deploy**, lendo a conta real com um papel somente leitura assumido por OIDC, sem nenhuma chave de acesso guardada no repositório.
 
 As mesmas regras rodam nos dois casos, mapeadas no **CIS AWS Foundations Benchmark v3.0.0** e nos controles equivalentes do **AWS Security Hub**. Cada achado diz por que importa e traz a correção em AWS CLI e em Terraform.
+
+## O resultado
+
+O repositório traz dois laboratórios em Terraform, um com erros reais de configuração e outro corrigido. A cada PR, o pipeline gera o plano dos dois e passa no scanner:
+
+| | Nota | Crítica | Alta | Média | Baixa |
+| --- | --- | --- | --- | --- | --- |
+| `lab-vulneravel` | **F** | 5 | 9 | 7 | 2 |
+| `lab-corrigido` | **A** | 0 | 0 | 0 | 0 |
+
+Se o scanner deixar passar o vulnerável, ou acusar o corrigido, o CI quebra. A imagem acima é o relatório gerado por essa execução.
 
 ## O que verifica
 
