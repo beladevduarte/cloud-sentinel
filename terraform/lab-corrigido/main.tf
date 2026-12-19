@@ -86,7 +86,7 @@ resource "aws_security_group" "app" {
   vpc_id = aws_vpc.lab.id
 
   ingress {
-    description = "HTTPS público"
+    description = "HTTPS publico" # a AWS recusa acento neste campo
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
