@@ -72,15 +72,26 @@ def allowed_actions(doc: Any, *, unconditional: bool = True) -> list[dict]:
     return [s for s in statements(doc) if s.get("Effect") == "Allow" and not (unconditional and s.get("Condition"))]
 
 
+def denies(doc: Any, action: str) -> bool:
+    """Deny sem condição que vale para qualquer recurso. Negar só alguns recursos não fecha o caminho."""
+    for s in statements(doc):
+        if s.get("Effect") != "Deny" or s.get("Condition") or "*" not in _list(s.get("Resource")):
+            continue
+        if "Action" in s and _match(_list(s["Action"]), action):
+            return True
+        if "NotAction" in s and not _match(_list(s["NotAction"]), action):
+            return True
+    return False
+
+
 def allows(doc: Any, action: str, broad_only: bool = False) -> bool:
     """A política libera `action` sem condição e sem Deny explícito?
 
     Com `broad_only`, só conta Resource com curinga: PassRole para um único
     papel específico é uma decisão de projeto, não uma escalada.
     """
-    for s in statements(doc):
-        if s.get("Effect") == "Deny" and not s.get("Condition") and _match(_list(s.get("Action")), action):
-            return False
+    if denies(doc, action):
+        return False
     for s in allowed_actions(doc):
         if broad_only and not any("*" in str(r) for r in _list(s.get("Resource"))):
             continue
@@ -96,7 +107,7 @@ def is_admin(doc: Any) -> bool:
         resources = _list(s.get("Resource"))
         if "*" not in resources:
             continue
-        if "*" in _list(s.get("Action")):
+        if {"*", "*:*"} & set(_list(s.get("Action"))):
             return True
     return False
 
@@ -107,6 +118,9 @@ def privesc(docs: list[Any]) -> list[tuple[str, str]]:
         return []  # já é admin; o achado certo é IAM-ADMIN-POLICY
     found = []
     for name, actions, how in PRIVESC_PATHS:
+        # Na AWS um Deny em qualquer política da identidade vence o Allow de todas as outras.
+        if any(denies(d, a) for d in docs for a in actions):
+            continue
         if all(any(allows(d, a, broad_only=True) for d in docs) for a in actions):
             found.append((name, f"{' + '.join(actions)}: {how}"))
     return found

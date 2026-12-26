@@ -17,6 +17,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+UNKNOWN: Any = object()  # a coleta falhou; diferente de None, que é "não existe"
 RETRY = Config(retries={"max_attempts": 8, "mode": "adaptive"})
 
 
@@ -37,6 +38,11 @@ class Collector:
             code = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
             self.errors.append(f"{what}: {code}")
             return default
+
+    def _pages(self, what: str, client: Any, operation: str, key: str, default: Any = (), **kwargs) -> Any:
+        """Todas as páginas de uma listagem. A maioria das APIs da AWS corta em 100 itens."""
+        return self.safe(what, lambda: [item for page in client.get_paginator(operation).paginate(**kwargs)
+                                        for item in page[key]], default)
 
     # ---------------------------------------------------------------------------------------
 
@@ -85,8 +91,10 @@ class Collector:
 
     def _iam(self, inv: dict) -> None:
         iam = self.client("iam")
-        inv["account"]["password_policy"] = self.safe(
-            "iam:GetAccountPasswordPolicy", lambda: self._password_policy(iam), None)
+        # Sem permissão a chave fica de fora: None quer dizer que a conta não tem política.
+        password = self.safe("iam:GetAccountPasswordPolicy", lambda: self._password_policy(iam), UNKNOWN)
+        if password is not UNKNOWN:
+            inv["account"]["password_policy"] = password
         summary = self.safe("iam:GetAccountSummary", lambda: iam.get_account_summary()["SummaryMap"], {})
         if summary:
             inv["account"]["root"] = {"mfa": bool(summary.get("AccountMFAEnabled")),
@@ -119,24 +127,22 @@ class Collector:
         inv["users"] = users
 
         roles = []
-        for page in iam.get_paginator("list_roles").paginate():
-            for role in page["Roles"]:
-                name = role["RoleName"]
-                attached = self.safe(f"iam:ListAttachedRolePolicies {name}",
-                                     lambda n=name: [p["PolicyArn"] for p in iam.list_attached_role_policies(RoleName=n)["AttachedPolicies"]], [])
-                inline = self.safe(f"iam:ListRolePolicies {name}", lambda n=name: [
-                    iam.get_role_policy(RoleName=n, PolicyName=p)["PolicyDocument"] for p in iam.list_role_policies(RoleName=n)["PolicyNames"]], [])
-                roles.append({
-                    "name": name, "arn": role["Arn"], "trust": role.get("AssumeRolePolicyDocument") or {},
-                    "service_linked": role.get("Path", "").startswith("/aws-service-role/"),
-                    "policy_arns": attached, "policy_docs": [self._doc(a) for a in attached] + inline,
-                })
+        for role in self._pages("iam:ListRoles", iam, "list_roles", "Roles"):
+            name = role["RoleName"]
+            attached = self.safe(f"iam:ListAttachedRolePolicies {name}",
+                                 lambda n=name: [p["PolicyArn"] for p in iam.list_attached_role_policies(RoleName=n)["AttachedPolicies"]], [])
+            inline = self.safe(f"iam:ListRolePolicies {name}", lambda n=name: [
+                iam.get_role_policy(RoleName=n, PolicyName=p)["PolicyDocument"] for p in iam.list_role_policies(RoleName=n)["PolicyNames"]], [])
+            roles.append({
+                "name": name, "arn": role["Arn"], "trust": role.get("AssumeRolePolicyDocument") or {},
+                "service_linked": role.get("Path", "").startswith("/aws-service-role/"),
+                "policy_arns": attached, "policy_docs": [self._doc(a) for a in attached] + inline,
+            })
         inv["roles"] = roles
 
         policies = []
-        for page in iam.get_paginator("list_policies").paginate(Scope="Local"):
-            for p in page["Policies"]:
-                policies.append({"name": p["PolicyName"], "arn": p["Arn"], "document": self._doc(p["Arn"])})
+        for p in self._pages("iam:ListPolicies", iam, "list_policies", "Policies", Scope="Local"):
+            policies.append({"name": p["PolicyName"], "arn": p["Arn"], "document": self._doc(p["Arn"])})
         inv["policies"] = policies
 
     @staticmethod
@@ -179,7 +185,7 @@ class Collector:
             name = b["Name"]
             region = self.safe(f"s3:GetBucketLocation {name}",
                                lambda n=name: s3.get_bucket_location(Bucket=n).get("LocationConstraint") or "us-east-1", "?")
-            buckets.append({
+            bucket = {
                 "name": name, "arn": f"arn:aws:s3:::{name}", "region": region,
                 "public_access_block": self._optional(f"s3:GetPublicAccessBlock {name}",
                                                       lambda n=name: s3.get_public_access_block(Bucket=n)["PublicAccessBlockConfiguration"],
@@ -188,7 +194,8 @@ class Collector:
                                          "NoSuchBucketPolicy"),
                 "acl_grants": self.safe(f"s3:GetBucketAcl {name}", lambda n=name: [
                     g["Grantee"].get("URI", "") for g in s3.get_bucket_acl(Bucket=n)["Grants"]], []),
-            })
+            }
+            buckets.append({k: v for k, v in bucket.items() if v is not UNKNOWN})
         inv["buckets"] = buckets
 
     def _optional(self, what: str, fn: Callable[[], Any], missing_code: str) -> Any:
@@ -198,7 +205,10 @@ class Collector:
             if exc.response["Error"]["Code"] == missing_code:
                 return None
             self.errors.append(f"{what}: {exc.response['Error']['Code']}")
-            return None
+            return UNKNOWN
+        except BotoCoreError as exc:
+            self.errors.append(f"{what}: {type(exc).__name__}")
+            return UNKNOWN
 
     # Regionais ------------------------------------------------------------------------------
 
@@ -212,40 +222,36 @@ class Collector:
         acc["config"][region] = self.safe(f"config:DescribeConfigurationRecorderStatus {region}", lambda: any(
             s.get("recording") for s in self.client("config", region).describe_configuration_recorder_status()["ConfigurationRecordersStatus"]), True)
 
-        for page in self.safe(f"ec2:DescribeSecurityGroups {region}",
-                              lambda: list(ec2.get_paginator("describe_security_groups").paginate()), []):
-            for sg in page["SecurityGroups"]:
-                inv["security_groups"].append({
-                    "id": sg["GroupId"], "name": sg.get("GroupName"), "vpc_id": sg.get("VpcId", ""), "region": region,
-                    "arn": f"arn:aws:ec2:{region}:{inv['account_id']}:security-group/{sg['GroupId']}",
-                    "default": sg.get("GroupName") == "default",
-                    "ingress": [_perm(p) for p in sg.get("IpPermissions", [])],
-                    "egress": [_perm(p) for p in sg.get("IpPermissionsEgress", [])],
-                })
+        for sg in self._pages(f"ec2:DescribeSecurityGroups {region}", ec2, "describe_security_groups", "SecurityGroups"):
+            inv["security_groups"].append({
+                "id": sg["GroupId"], "name": sg.get("GroupName"), "vpc_id": sg.get("VpcId", ""), "region": region,
+                "arn": f"arn:aws:ec2:{region}:{inv['account_id']}:security-group/{sg['GroupId']}",
+                "default": sg.get("GroupName") == "default",
+                "ingress": [_perm(p) for p in sg.get("IpPermissions", [])],
+                "egress": [_perm(p) for p in sg.get("IpPermissionsEgress", [])],
+            })
 
-        flow = self.safe(f"ec2:DescribeFlowLogs {region}",
-                         lambda: {f["ResourceId"] for f in ec2.describe_flow_logs()["FlowLogs"]}, set())
-        for v in self.safe(f"ec2:DescribeVpcs {region}", lambda: ec2.describe_vpcs()["Vpcs"], []):
-            inv["vpcs"].append({"id": v["VpcId"], "region": region, "flow_logs": v["VpcId"] in flow,
+        logs = self._pages(f"ec2:DescribeFlowLogs {region}", ec2, "describe_flow_logs", "FlowLogs", None)
+        flow = None if logs is None else {f["ResourceId"] for f in logs}
+        for v in self._pages(f"ec2:DescribeVpcs {region}", ec2, "describe_vpcs", "Vpcs"):
+            inv["vpcs"].append({"id": v["VpcId"], "region": region, "flow_logs": None if flow is None else v["VpcId"] in flow,
                                 "arn": f"arn:aws:ec2:{region}:{inv['account_id']}:vpc/{v['VpcId']}"})
 
-        for page in self.safe(f"ec2:DescribeInstances {region}",
-                              lambda: list(ec2.get_paginator("describe_instances").paginate()), []):
-            for res in page["Reservations"]:
-                for i in res["Instances"]:
-                    if i.get("State", {}).get("Name") == "terminated":
-                        continue
-                    inv["instances"].append({"id": i["InstanceId"], "region": region,
-                                             "arn": f"arn:aws:ec2:{region}:{inv['account_id']}:instance/{i['InstanceId']}",
-                                             "http_tokens": i.get("MetadataOptions", {}).get("HttpTokens", "optional")})
+        for res in self._pages(f"ec2:DescribeInstances {region}", ec2, "describe_instances", "Reservations"):
+            for i in res["Instances"]:
+                if i.get("State", {}).get("Name") == "terminated":
+                    continue
+                inv["instances"].append({"id": i["InstanceId"], "region": region,
+                                         "arn": f"arn:aws:ec2:{region}:{inv['account_id']}:instance/{i['InstanceId']}",
+                                         "http_tokens": i.get("MetadataOptions", {}).get("HttpTokens", "optional")})
 
         rds = self.client("rds", region)
-        for d in self.safe(f"rds:DescribeDBInstances {region}", lambda: rds.describe_db_instances()["DBInstances"], []):
+        for d in self._pages(f"rds:DescribeDBInstances {region}", rds, "describe_db_instances", "DBInstances"):
             inv["rds"].append({"id": d["DBInstanceIdentifier"], "arn": d.get("DBInstanceArn"), "region": region,
                                "public": bool(d.get("PubliclyAccessible")), "encrypted": bool(d.get("StorageEncrypted"))})
 
         kms = self.client("kms", region)
-        for k in self.safe(f"kms:ListKeys {region}", lambda: kms.list_keys()["Keys"], []):
+        for k in self._pages(f"kms:ListKeys {region}", kms, "list_keys", "Keys"):
             meta = self.safe(f"kms:DescribeKey {k['KeyId']}", lambda k=k: kms.describe_key(KeyId=k["KeyId"])["KeyMetadata"], {})
             if meta.get("KeyManager") != "CUSTOMER" or meta.get("KeyState") != "Enabled" or meta.get("KeySpec", "SYMMETRIC_DEFAULT") != "SYMMETRIC_DEFAULT":
                 continue
@@ -253,10 +259,13 @@ class Collector:
                                  lambda k=k: kms.get_key_rotation_status(KeyId=k["KeyId"])["KeyRotationEnabled"], None)
             inv["kms_keys"].append({"id": k["KeyId"], "arn": meta.get("Arn"), "region": region, "rotation": rotation})
 
-    def _trails(self, region: str | None) -> list[dict]:
+    def _trails(self, region: str | None) -> list[dict] | None:
         ct = self.client("cloudtrail", region)
         out = []
-        for t in self.safe("cloudtrail:DescribeTrails", lambda: ct.describe_trails(includeShadowTrails=True)["trailList"], []):
+        found = self.safe("cloudtrail:DescribeTrails", lambda: ct.describe_trails(includeShadowTrails=True)["trailList"], None)
+        if found is None:
+            return None  # sem permissão não dá para dizer que não há trilha
+        for t in found:
             status = self.safe(f"cloudtrail:GetTrailStatus {t['Name']}", lambda t=t: ct.get_trail_status(Name=t["TrailARN"]), {})
             out.append({"name": t["Name"], "arn": t["TrailARN"], "region": t.get("HomeRegion", region or ""),
                         "multi_region": bool(t.get("IsMultiRegionTrail")), "logging": bool(status.get("IsLogging", True)),

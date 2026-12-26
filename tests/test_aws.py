@@ -7,6 +7,9 @@ import pytest
 boto3 = pytest.importorskip("boto3")
 moto = pytest.importorskip("moto")
 
+import botocore.client  # noqa: E402
+from botocore.exceptions import ClientError  # noqa: E402
+
 from cloudsentinel.aws import Collector  # noqa: E402
 from cloudsentinel.rules import evaluate  # noqa: E402
 
@@ -54,3 +57,31 @@ def test_collects_and_flags_real_api_shapes(account):
             "SG-ADMIN-PORTS-V4", "VPC-FLOW-LOGS"} <= found
     # A política "escala" não está anexada a ninguém: não vira escalada, mas não é admin.
     assert "IAM-PRIVESC" not in found
+
+
+def test_denied_permissions_become_notes_not_findings(account, monkeypatch):
+    """Sem permissão a resposta é "não sei". Um achado aqui mandaria alguém corrigir o que está certo."""
+    denied = {"GetAccountPasswordPolicy", "ListRoles", "DescribeFlowLogs", "DescribeTrails", "GetBucketPolicy",
+              "GetPublicAccessBlock"}
+    real = botocore.client.BaseClient._make_api_call
+
+    def call(self, operation, kwargs):
+        if operation in denied:
+            raise ClientError({"Error": {"Code": "AccessDenied", "Message": "negado"}}, operation)
+        return real(self, operation, kwargs)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", call)
+    inv = Collector(boto3.Session(region_name=REGION), [REGION]).collect()
+
+    found = {f.check_id for f in evaluate(inv)}
+    assert not found & {"IAM-PASSWORD-POLICY", "VPC-FLOW-LOGS", "CT-MULTIREGION", "S3-TLS", "S3-PUBLIC-ACCESS-BLOCK"}
+    assert "SG-ADMIN-PORTS-V4" in found  # o resto da auditoria continua
+    assert len(inv["errors"]) >= len(denied)
+
+
+def test_lists_past_the_first_page(account):
+    kms = boto3.client("kms")
+    for _ in range(105):
+        kms.create_key()
+    inv = Collector(boto3.Session(region_name=REGION), [REGION]).collect()
+    assert len(inv["kms_keys"]) >= 105

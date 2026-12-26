@@ -81,3 +81,34 @@ def test_clean_report():
     meta = report.summary([], "x", "plano")
     assert meta["grade"] == "A"
     assert "Nenhum problema" in report.to_markdown([], meta)
+
+
+TLS_ONLY = json.dumps({"Statement": [{"Effect": "Deny", "Principal": "*", "Action": "s3:*", "Resource": "*",
+                                      "Condition": {"Bool": {"aws:SecureTransport": "false"}}}]})
+BLOCK_ALL = {"block_public_acls": True, "ignore_public_acls": True, "block_public_policy": True, "restrict_public_buckets": True}
+
+
+def bucket_plan(prefix="", index="", policy=TLS_ONLY):
+    """Um bucket fechado e só com TLS, dentro de módulo e/ou com índice."""
+    def res(kind, values):
+        return {"address": f"{prefix}{kind}.b{index}", "type": kind, "values": values}
+
+    resources = [res("aws_s3_bucket", {"bucket": "dados"}), res("aws_s3_bucket_public_access_block", BLOCK_ALL),
+                 res("aws_s3_bucket_policy", {"policy": policy} if policy else {})]
+    ref = {"bucket": {"references": ["aws_s3_bucket.b.id", "aws_s3_bucket.b"]}}
+    config = {"resources": [{"address": "aws_s3_bucket.b"},
+                            {"address": "aws_s3_bucket_public_access_block.b", "expressions": ref},
+                            {"address": "aws_s3_bucket_policy.b", "expressions": ref}]}
+    if prefix:
+        return {"planned_values": {"root_module": {"child_modules": [{"resources": resources}]}},
+                "configuration": {"root_module": {"module_calls": {"storage": {"module": config}}}}}
+    return {"planned_values": {"root_module": {"resources": resources}}, "configuration": {"root_module": config}}
+
+
+def test_references_work_inside_modules_and_with_count():
+    for prefix, index in [("", ""), ("module.storage.", ""), ("", "[0]"), ("module.storage[0].", '["a.b"]')]:
+        assert evaluate(terraform.inventory(bucket_plan(prefix, index))) == [], (prefix, index)
+
+
+def test_policy_known_only_after_apply_is_not_judged():
+    assert evaluate(terraform.inventory(bucket_plan(policy=None))) == []

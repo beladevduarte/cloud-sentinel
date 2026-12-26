@@ -186,7 +186,7 @@ def buckets(inv, now):
             if public and not pab["RestrictPublicBuckets"]:
                 actions = sorted({a for s in public for a in policy._list(s.get("Action") or s.get("NotAction"))})
                 yield _f("S3-PUBLIC-POLICY", b, f"A política do bucket {b['name']} libera {', '.join(actions)} para qualquer pessoa.")
-        if not doc or not policy.denies_insecure_transport(doc):
+        if "policy" in b and (not doc or not policy.denies_insecure_transport(doc)):
             yield _f("S3-TLS", b, f"O bucket {b['name']} não nega requisições sem TLS.")
 
         grants = [g for g in b.get("acl_grants", []) if g in PUBLIC_ACL_URIS]
