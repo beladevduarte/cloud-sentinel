@@ -27,6 +27,9 @@ CANNED_ACL = {
     "authenticated-read": ["http://acs.amazonaws.com/groups/global/AuthenticatedUsers"],
 }
 
+MODULE_RE = re.compile(r"(?:module\.[\w-]+(?:\[[^\]]*\])?\.)+")
+INDEX_RE = re.compile(r"\[[^\]]*\]$")
+
 
 class Plan:
     def __init__(self, data: dict, tf_dir: Path | None = None):
@@ -54,14 +57,35 @@ class Plan:
     def of_type(self, *types: str) -> list[dict]:
         return [r for r in self.resources.values() if r["type"] in types]
 
+    def _resolve(self, address: str, ref: str) -> str | None:
+        """Endereço no plano para uma referência escrita na configuração.
+
+        Dentro de um módulo a referência é relativa ao módulo; com count ou for_each
+        ela não traz o índice do recurso.
+        """
+        module = MODULE_RE.match(address)
+        prefix = module.group(0) if module else ""
+        index = INDEX_RE.search(address)
+        cand = prefix + ref
+        while len(cand) > len(prefix):
+            for option in (cand, cand + (index.group(0) if index else "")):
+                if option in self.resources:
+                    return option
+            same = [a for a in self.resources if INDEX_RE.sub("", a) == cand]
+            if len(same) == 1:
+                return same[0]
+            cand = cand.rpartition(".")[0]
+        return None
+
+    def references(self, address: str, attr: str) -> list[str]:
+        # A configuração descreve o bloco uma vez só, sem os índices de cada cópia.
+        return self.refs.get(re.sub(r"\[[^\]]*\]", "", address), {}).get(attr, [])
+
     def target(self, address: str, attr: str, values_key: str | None = None, candidates: list[dict] | None = None) -> str | None:
         """Endereço do recurso que `attr` referencia (por referência ou pelo valor literal)."""
-        for ref in self.refs.get(address, {}).get(attr, []):
-            cand = ref
-            while cand:
-                if cand in self.resources:
-                    return cand
-                cand = cand.rsplit(".", 1)[0] if "." in cand else ""
+        for ref in self.references(address, attr):
+            if found := self._resolve(address, ref):
+                return found
         literal = self.resources[address]["values"].get(attr)
         if literal and candidates and values_key:
             for c in candidates:
@@ -133,7 +157,10 @@ def inventory(plan_data: dict, tf_dir: Path | None = None, account_id: str = "")
                 "BlockPublicPolicy": v.get("block_public_policy"), "RestrictPublicBuckets": v.get("restrict_public_buckets")}
     for r in p.of_type("aws_s3_bucket_policy"):
         if (t := p.target(r["address"], "bucket", "bucket", bucket_res)) in buckets:
-            buckets[t]["policy"] = _doc(r["values"].get("policy"))
+            if r["values"].get("policy"):
+                buckets[t]["policy"] = _doc(r["values"]["policy"])
+            else:  # só conhecida depois do apply: não dá para dizer o que ela permite
+                buckets[t].pop("policy", None)
     for r in p.of_type("aws_s3_bucket_acl"):
         if (t := p.target(r["address"], "bucket", "bucket", bucket_res)) in buckets:
             buckets[t]["acl_grants"] = CANNED_ACL.get(r["values"].get("acl") or "", [])
@@ -174,7 +201,7 @@ def inventory(plan_data: dict, tf_dir: Path | None = None, account_id: str = "")
                        if (r["values"].get("customer_master_key_spec") or "SYMMETRIC_DEFAULT") == "SYMMETRIC_DEFAULT"]
 
     def known(r: dict, attr: str) -> bool:
-        return bool(r["values"].get(attr)) or bool(p.refs.get(r["address"], {}).get(attr))
+        return bool(r["values"].get(attr)) or bool(p.references(r["address"], attr))
 
     inv["trails"] = [base(r, name=r["values"].get("name") or r["address"],
                           multi_region=bool(r["values"].get("is_multi_region_trail")),

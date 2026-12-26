@@ -77,3 +77,22 @@ def test_bucket_policy_helpers():
     ]}
     assert len(policy.public_statements(doc)) == 1
     assert policy.denies_insecure_transport(doc)
+
+
+def test_deny_on_one_resource_does_not_hide_escalation():
+    doc = {"Statement": [
+        {"Effect": "Allow", "Action": "iam:CreatePolicyVersion", "Resource": "*"},
+        {"Effect": "Deny", "Action": "iam:CreatePolicyVersion", "Resource": "arn:aws:iam::111122223333:policy/uma-so"},
+    ]}
+    assert [name for name, _ in policy.privesc([doc])] == ["nova versão de política"]
+
+
+def test_deny_in_another_policy_of_the_same_identity_wins():
+    allow = {"Statement": [{"Effect": "Allow", "Action": "iam:CreatePolicyVersion", "Resource": "*"}]}
+    deny = {"Statement": [{"Effect": "Deny", "Action": "iam:*", "Resource": "*"}]}
+    assert policy.privesc([allow])
+    assert policy.privesc([allow, deny]) == []
+
+
+def test_service_and_action_wildcard_is_admin():
+    assert policy.is_admin({"Statement": [{"Effect": "Allow", "Action": "*:*", "Resource": "*"}]})
