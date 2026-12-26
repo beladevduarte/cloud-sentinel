@@ -1,21 +1,40 @@
-MIT License
+Copyright (c) 2026 Isabela Duarte. Todos os direitos reservados.
 
-Copyright (c) 2026 Isabela Duarte
+Este código está público para leitura e avaliação.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Você pode:
+- ler o código e usar a demonstração publicada pela autora;
+- baixar e executar o projeto, sem alterar, para estudo pessoal ou para avaliar
+  o trabalho da autora, inclusive em processo seletivo.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Sem autorização por escrito da autora, você não pode:
+- copiar, modificar, redistribuir ou publicar o código, no todo ou em parte;
+- usar o código em outro projeto, produto ou serviço, com ou sem fins comerciais;
+- apresentar o projeto como trabalho seu.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Os Termos de Serviço do GitHub permitem ver e bifurcar (fork) repositórios
+públicos dentro do GitHub. Esta licença não retira esse direito nem concede
+outros além dele.
+
+Bibliotecas, fontes, fotos, dados e marcas de terceiros continuam sob as
+licenças e os termos dos respectivos donos.
+
+As versões publicadas sob a licença MIT até 26 de dezembro de 2026 continuam
+sob ela. Estes termos valem para as versões seguintes.
+
+O software é fornecido como está, sem garantia de qualquer tipo. A autora não
+responde por danos decorrentes do uso.
+
+Para pedir autorização: https://github.com/beladevduarte
+
+---
+
+Copyright (c) 2026 Isabela Duarte. All rights reserved.
+
+This source code is public for reading and evaluation only. You may read it and
+run it unmodified for personal study or to evaluate the author's work. Copying,
+modifying, redistributing or reusing it, in whole or in part, requires written
+permission from the author. Rights granted by the GitHub Terms of Service,
+third-party licenses, and versions previously released under the MIT License
+are not affected. Provided as is, without warranty of any kind.
+In case of conflict, the Portuguese text prevails.
