@@ -1,0 +1,10 @@
+# As automações ficam travadas por commit; o Dependabot propõe as atualizações.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      automacoes:
+        patterns: ["*"]
