@@ -43,7 +43,7 @@ def to_sarif(findings: list[Finding], meta: dict) -> str:
     rules = []
     for cid in used:
         c = CATALOG[cid]
-        ref = " · ".join(x for x in (f"CIS AWS v3.0.0 {c.cis}" if c.cis else "",
+        ref = " · ".join(x for x in (c.cis_label,
                                     f"Security Hub {c.securityhub}" if c.securityhub else "") if x)
         rules.append({
             "id": cid,
@@ -94,10 +94,10 @@ def to_markdown(findings: list[Finding], meta: dict) -> str:
         return "\n".join(lines) + "\n"
     counts = ", ".join(f"{n} {SEV_PT[s]}" for s, n in meta["by_severity"].items())
     lines += [f"**{len(findings)} achados:** {counts}", "",
-              "| Severidade | Verificação | Recurso | Detalhe | CIS |", "| --- | --- | --- | --- | --- |"]
+              "| Severidade | Verificação | Recurso | Detalhe | CIS v5 |", "| --- | --- | --- | --- | --- |"]
     for f in findings:
         where = f"`{f.resource}`" + (f" ({f.location})" if f.location else "")
-        lines.append(f"| {SEV_PT[f.severity.label]} | {f.check.title} | {where} | {f.detail} | {f.check.cis or '—'} |")
+        lines.append(f"| {SEV_PT[f.severity.label]} | {f.check.title} | {where} | {f.detail} | {f.check.cis_v5 or '—'} |")
     lines += ["", "### Como corrigir", ""]
     for cid in dict.fromkeys(f.check_id for f in findings):
         c = CATALOG[cid]
@@ -126,7 +126,7 @@ def to_html(findings: list[Finding], meta: dict) -> str:
                 extra += f"<p class='k'>AWS CLI</p><pre>{e(c.cli)}</pre>"
             if c.terraform:
                 extra += f"<p class='k'>Terraform</p><pre>{e(c.terraform)}</pre>"
-            refs = " · ".join(x for x in (f"CIS {c.cis}" if c.cis else "", f"Security Hub {c.securityhub}" if c.securityhub else "") if x)
+            refs = " · ".join(x for x in (c.cis_label, f"Security Hub {c.securityhub}" if c.securityhub else "") if x)
             rows.append(f"""
       <article class="f s-{f.severity.label}">
         <header><span class="sev">{SEV_PT[f.severity.label]}</span><h3>{e(c.title)}</h3><span class="ref">{e(refs)}</span></header>
@@ -170,7 +170,7 @@ def to_html(findings: list[Finding], meta: dict) -> str:
   <ul class="counts">{counts}</ul>
   {body}
   {f"<section><h2>Partes não verificadas</h2><ul>{errors}</ul></section>" if errors else ""}
-  <footer>{e(meta['tool'])} · referências do CIS AWS Foundations Benchmark v3.0.0 e controles do AWS Security Hub.</footer>
+  <footer>{e(meta['tool'])} · referências do CIS AWS Foundations Benchmark v5.0.0 e v3.0.0 e controles do AWS Security Hub.</footer>
 </main></body></html>
 """
 

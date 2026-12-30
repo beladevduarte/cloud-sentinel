@@ -12,7 +12,7 @@ Auditoria de postura de segurança na AWS, em dois momentos:
 - **Antes do deploy**, lendo o plano do Terraform no pull request. O achado aparece com arquivo e linha, direto na aba de segurança do GitHub (SARIF), e o merge pode ser bloqueado por severidade.
 - **Depois do deploy**, lendo a conta real com um papel somente leitura assumido por OIDC, sem nenhuma chave de acesso guardada no repositório.
 
-As mesmas regras rodam nos dois casos, mapeadas no **CIS AWS Foundations Benchmark v3.0.0** e nos controles equivalentes do **AWS Security Hub**. Cada achado diz por que importa e traz a correção em AWS CLI e em Terraform.
+As mesmas regras rodam nos dois casos, mapeadas no **CIS AWS Foundations Benchmark v5.0.0 e v3.0.0** e nos controles equivalentes do **AWS Security Hub**. Cada achado diz por que importa e traz a correção em AWS CLI e em Terraform.
 
 ## O resultado
 
@@ -129,7 +129,7 @@ terraform/
 
 - A avaliação de política é simplificada: não resolve SCPs, permissions boundaries nem políticas de recurso cruzadas. Para prova formal de acesso, use o IAM Access Analyzer junto.
 - No plano do Terraform, valores só conhecidos após o apply (ARN gerado, por exemplo) são resolvidos pela referência entre recursos; política montada com valor desconhecido não é analisada.
-- A referência é o CIS v3.0.0, a versão com mapeamento completo no Security Hub. A v5.0.0 renumera parte dos controles.
+- Os relatórios trazem o número na v5.0.0, a mais nova com suporte no Security Hub, e na v3.0.0. A numeração citada nas tabelas deste README é a da v3.0.0. A v6.0.0 ainda não está mapeada.
 
 ## Licença
 
