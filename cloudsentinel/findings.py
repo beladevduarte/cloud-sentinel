@@ -1,7 +1,7 @@
 """Catálogo de verificações e modelo de achado.
 
-Cada verificação traz a referência no CIS AWS Foundations Benchmark v3.0.0 e o
-ID do controle equivalente no AWS Security Hub, quando existe, além da correção
+Cada verificação traz a referência no CIS AWS Foundations Benchmark, nas versões
+5.0.0 e 3.0.0, e o ID do controle equivalente no AWS Security Hub, quando existe, além da correção
 em AWS CLI e em Terraform. Assim o relatório serve para quem audita e para quem
 vai corrigir.
 """
@@ -28,6 +28,18 @@ class Severity(IntEnum):
         return cls[text.strip().upper()]
 
 
+# A v5.0.0 retirou, incluiu e reagrupou recomendações, e os números mudaram. O que não
+# está aqui manteve o mesmo número. Fonte: tabela "Mapping of controls to CIS requirements
+# in each version" do guia do AWS Security Hub. A 1.16 não é coberta pelo Security Hub e
+# segue a numeração do próprio benchmark.
+CIS_V3_TO_V5 = {
+    "1.4": "1.3", "1.5": "1.4", "1.8": "1.7", "1.9": "1.8", "1.10": "1.9", "1.12": "1.11",
+    "1.14": "1.13", "1.15": "1.14", "1.16": "1.15", "1.20": "1.19",
+    "2.2.1": "5.1.1", "2.3.1": "2.2.1", "2.3.3": "2.2.3",
+    "5.2": "5.3", "5.3": "5.4", "5.4": "5.5", "5.6": "5.7",
+}
+
+
 @dataclass(frozen=True)
 class Check:
     id: str
@@ -40,6 +52,15 @@ class Check:
     securityhub: str = ""
     cli: str = ""
     terraform: str = ""
+
+    @property
+    def cis_v5(self) -> str:
+        return ", ".join(CIS_V3_TO_V5.get(n, n) for n in self.cis.split(", ")) if self.cis else ""
+
+    @property
+    def cis_label(self) -> str:
+        """Os dois números, porque muita auditoria ainda é feita pela v3."""
+        return f"CIS v5 {self.cis_v5} · v3 {self.cis}" if self.cis else ""
 
 
 C = Check
@@ -209,6 +230,7 @@ class Finding:
             "severity": c.severity.label,
             "area": c.area,
             "cis": c.cis,
+            "cis_v5": c.cis_v5,
             "securityhub": c.securityhub,
             "why": c.why,
             "fix": c.fix,

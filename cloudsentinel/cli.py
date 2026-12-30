@@ -55,7 +55,7 @@ def cmd_plan(args) -> int:
 
 def cmd_checks(args) -> int:
     for c in sorted(CATALOG.values(), key=lambda c: (-c.severity, c.id)):
-        print(f"{c.id:28} {c.severity.label:9} {('CIS ' + c.cis) if c.cis else '':12} {c.title}")
+        print(f"{c.id:28} {c.severity.label:9} {c.cis_label:28} {c.title}")
     return 0
 
 

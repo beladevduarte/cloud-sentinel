@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from cloudsentinel.findings import grade, risk_score
+from cloudsentinel.findings import CATALOG, grade, risk_score
 from cloudsentinel.rules import evaluate
 
 NOW = datetime(2026, 12, 17, tzinfo=UTC)
@@ -103,3 +103,18 @@ def test_ignore_and_score():
     assert risk_score(found) == 35 and grade(35) == "D"
     assert ids(evaluate(inv, NOW, ignore=["RDS-ENCRYPTION"])) == ["RDS-PUBLIC"]
     assert grade(0) == "A" and grade(100) == "F"
+
+
+def test_cis_v5_follows_the_security_hub_table():
+    # Pares controle -> requisito na v5.0.0, copiados do guia do AWS Security Hub.
+    expected = {
+        "IAM-ROOT-KEYS": "1.3", "IAM-ROOT-MFA": "1.4", "IAM-PASSWORD-POLICY": "1.7, 1.8", "IAM-USER-MFA": "1.9",
+        "IAM-STALE-CREDENTIALS": "1.11", "IAM-KEY-ROTATION": "1.13", "IAM-DIRECT-POLICY": "1.14",
+        "IAM-ACCESS-ANALYZER": "1.19", "S3-PUBLIC-ACCESS-BLOCK": "2.1.4", "S3-TLS": "2.1.1",
+        "EC2-EBS-DEFAULT-ENCRYPTION": "5.1.1", "EC2-IMDSV2": "5.7", "RDS-ENCRYPTION": "2.2.1", "RDS-PUBLIC": "2.2.3",
+        "CT-MULTIREGION": "3.1", "CT-LOG-VALIDATION": "3.2", "CONFIG-ENABLED": "3.3", "CT-KMS": "3.5",
+        "KMS-ROTATION": "3.6", "VPC-FLOW-LOGS": "3.7",
+        "SG-ADMIN-PORTS-V4": "5.3", "SG-ADMIN-PORTS-V6": "5.4", "SG-DEFAULT-RULES": "5.5",
+    }
+    assert {cid: CATALOG[cid].cis_v5 for cid in expected} == expected
+    assert CATALOG["IAM-PRIVESC"].cis_label == ""
